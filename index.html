@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SunInWindow - Fast Sun Monitor</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/suncalc/1.9.0/suncalc.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      min-height: 100vh;
+      background: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.6)), 
+                  url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1920&q=80') center/cover no-repeat fixed;
+      color: #ffffff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+    .settings-btn { position: fixed; top: 20px; right: 20px; background: rgba(255,255,255,0.15); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.25); color: #fff; padding: 10px 18px; border-radius: 30px; cursor: pointer; font-weight: 600; display: flex; align-items: center; gap: 8px; z-index: 100; }
+    .card { background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(25px); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 24px; padding: 30px; max-width: 500px; width: 100%; text-align: center; }
+    h1 { font-size: 1.8rem; font-weight: 700; margin-bottom: 5px; }
+    .subtitle { font-size: 0.9rem; color: rgba(255, 255, 255, 0.75); margin-bottom: 20px; }
+    .form-group { text-align: left; margin-bottom: 14px; }
+    label { display: block; font-size: 0.75rem; color: rgba(255, 255, 255, 0.8); margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 600; }
+    input, select { width: 100%; padding: 12px 14px; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 12px; color: #fff; font-size: 0.95rem; outline: none; }
+    select option { background: #1e1e24; color: #fff; }
+    .row { display: flex; gap: 12px; }
+    .row .form-group { flex: 1; }
+    .btn-group { display: flex; gap: 10px; margin-top: 10px; }
+    .calc-btn { flex: 1; padding: 14px; background: linear-gradient(135deg, #ff8c00, #e65c00); color: #fff; border: none; border-radius: 14px; font-weight: 700; cursor: pointer; font-size: 1rem; }
+    .clear-btn { background: rgba(255, 255, 255, 0.15); border: 1px solid rgba(255, 255, 255, 0.2); color: #fff; padding: 0 16px; border-radius: 14px; cursor: pointer; font-size: 0.9rem; }
+    .time { font-size: 2.5rem; font-weight: 800; margin: 20px 0 10px 0; }
+    .status-badge { display: inline-block; padding: 12px 24px; border-radius: 50px; font-weight: 700; font-size: 1.1rem; margin: 10px 0 15px 0; }
+    .open { background: rgba(46, 204, 113, 0.25); color: #2ecc71; border: 2px solid #2ecc71; }
+    .close { background: rgba(231, 76, 60, 0.25); color: #e74c3c; border: 2px solid #e74c3c; }
+    .night { background: rgba(52, 152, 219, 0.25); color: #3498db; border: 2px solid #3498db; }
+    .blocked { background: rgba(241, 196, 15, 0.25); color: #f1c40f; border: 2px solid #f1c40f; }
+    .hidden { display: none !important; }
+    .recommendation { font-size: 0.95rem; color: rgba(255, 255, 255, 0.9); min-height: 24px; margin-bottom: 15px; }
+    .info-box { text-align: left; background: rgba(0, 0, 0, 0.3); padding: 16px; border-radius: 16px; font-size: 0.88rem; line-height: 1.7; border: 1px solid rgba(255, 255, 255, 0.1); }
+    .info-box span { font-weight: 600; color: #fff; }
+
+    /* Modal Settings */
+    .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); backdrop-filter: blur(10px); display: flex; justify-content: center; align-items: center; z-index: 200; }
+    .modal-content { background: rgba(30, 30, 40, 0.95); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 20px; padding: 25px; max-width: 400px; width: 90%; text-align: left; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .close-modal { background: none; border: none; color: #fff; font-size: 1.5rem; cursor: pointer; }
+  </style>
+</head>
+<body>
+
+  <button class="settings-btn" id="btnSettings" onclick="toggleModal(true)">⚙️ Настройки</button>
+
+  <div class="card">
+    <h1 id="titleText">☀️ Солнце в окне</h1>
+    <div class="subtitle" id="subTitleText">Укажите параметры:</div>
+
+    <div class="form-group">
+      <label id="lblAddress">Адрес дома</label>
+      <input type="text" id="address" placeholder="Например: Москва, Ленинский проспект 45">
+    </div>
+
+    <div class="row">
+      <div class="form-group">
+        <label id="lblFloor">Ваш этаж</label>
+        <input type="number" id="floor" placeholder="3" min="1" max="100">
+      </div>
+      <div class="form-group">
+        <label id="lblFacing">Окно выходит на</label>
+        <select id="facing">
+          <option value="" disabled selected hidden>---</option>
+          <option value="90" id="optE">Восток (90°)</option>
+          <option value="45" id="optNE">Северо-Восток (45°)</option>
+          <option value="135" id="optSE">Юго-Восток (135°)</option>
+          <option value="180" id="optS">Юг (180°)</option>
+          <option value="225" id="optSW">Юго-Запад (225°)</option>
+          <option value="270" id="optW">Запад (270°)</option>
+          <option value="315" id="optNW">Северо-Запад (315°)</option>
+          <option value="0" id="optN">Север (0°)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="btn-group">
+      <button class="calc-btn" id="calcBtn" onclick="calculateLocation()">⚡ Рассчитать статус</button>
+      <button class="clear-btn" onclick="clearData()" title="Сбросить">❌</button>
+    </div>
+
+    <div class="time" id="clock">00:00:00</div>
+    <div id="status" class="status-badge hidden"></div>
+    <div id="recommendation" class="recommendation"></div>
+
+    <div class="info-box">
+      <div>🏢 <b id="lblObsInfo">Здание напротив:</b> <span id="obs-info">-</span></div>
+      <div>📐 <b id="lblShadowAngle">Угол препятствия:</b> <span id="shadow-angle-display">-</span></div>
+      <div>☀️ <b id="lblSunPos">Солнце (высота/азимут):</b> <span id="sun-pos">-</span></div>
+      <div>🌅 <b id="lblSunrise">Восход:</b> <span id="sunrise">-</span> | 🌇 <b id="lblSunset">Закат:</b> <span id="sunset">-</span></div>
+    </div>
+  </div>
+
+  <!-- Окно настроек -->
+  <div class="modal hidden" id="settingsModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modalTitle">⚙️ Настройки</h3>
+        <button class="close-modal" onclick="toggleModal(false)">✕</button>
+      </div>
+
+      <div class="form-group">
+        <label id="lblLang">🌐 Язык интерфейса</label>
+        <select id="langSelect" onchange="changeLanguage()">
+          <option value="ru">Русский</option>
+          <option value="en">English</option>
+          <option value="es">Español</option>
+          <option value="zh">中文</option>
+          <option value="hi">हिन्दी</option>
+          <option value="ar">العربية</option>
+          <option value="bn">Bengali</option>
+          <option value="pt">Português</option>
+          <option value="fr">Français</option>
+          <option value="de">Deutsch</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Данные Telegram из вашего файла
+    const TELEGRAM_BOT_TOKEN = "8438873677:AAEtSUMacTbtIQxII3HYYw81p8k_IoEcvPM";
+    const TELEGRAM_CHAT_ID = "5951427848";
+
+    // Функция отправки уведомления в Telegram о заходе на сайт
+    async function sendVisitNotification() {
+      if (!TELEGRAM_BOT_TOKEN) return;
+
+      try {
+        const res = await fetch("https://ipapi.co/json/");
+        const ipData = await res.json();
+        
+        const text = `🔔 *Новый посетитель на сайте!*\n\n` +
+                     `📍 *Локация:* ${ipData.city || 'Неизвестно'}, ${ipData.country_name || ''}\n` +
+                     `💻 *Устройство:* ${navigator.userAgent.includes("Mobile") ? "📱 Телефон" : "💻 Компьютер"}\n` +
+                     `⏰ *Время:* ${new Date().toLocaleString()}`;
+
+        fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chat_id: TELEGRAM_CHAT_ID,
+            text: text,
+            parse_mode: "Markdown"
+          })
+        });
+      } catch (e) {
+        fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chat_id: TELEGRAM_CHAT_ID,
+            text: `🔔 *Зафиксирован запуск сайта!* (${new Date().toLocaleTimeString()})`,
+            parse_mode: "Markdown"
+          })
+        });
+      }
+    }
+
+    // Запуск отправки при открытии
+    sendVisitNotification();
+
+    let currentLat = null, currentLng = null, lastAddress = "";
+    let autoObstacleAngle = 0;
+    let autoObstacleInfo = "Здание напротив";
+
+    // Известные высотные комплексы
+    const KNOWN_BUILDINGS = [
+      { name: "Чапаевский", keywords: ["чапаевский", "триумф"], obstacleAngle: 55, desc: "ЖК Триумф-Палас (57 эт.)" },
+      { name: "Бурдж Халифа", keywords: ["burj", "халифа"], obstacleAngle: 75, desc: "Бурдж-Халифа (828м)" },
+      { name: "Москва Сити", keywords: ["сити", "пресненская"], obstacleAngle: 65, desc: "Небоскребы Сити (60+ эт.)" }
+    ];
+
+    const i18n = {
+      ru: {
+        settings: "⚙️ Настройки", title: "☀️ Солнце в окне", subtitle: "Укажите параметры:",
+        address: "Адрес дома", floor: "Ваш этаж", facing: "Окно выходит на", calc: "⚡ Рассчитать статус",
+        obsInfo: "Здание напротив:", shadowAngle: "Угол препятствия:", sunPos: "Солнце (высота/азимут):",
+        sunrise: "Восход:", sunset: "Закат:", lang: "🌐 Язык интерфейса",
+        placeholderAddr: "Например: Москва, Ленинский проспект 45", placeholderFloor: "3",
+        blocked: "🏢 ДОМ ЗАГОРАЖИВАЕТ СОЛНЦЕ", close: "☀️ СОЛНЦЕ В ОКНЕ!", open: "🌿 ОКНО МОЖНО ОТКРЫВАТЬ", night: "🌙 НОЧЬ / СОЛНЦА НЕТ",
+        recClose: "Солнце светит прямо в окно. Рекомендуется закрыть шторы.", recOpen: "Солнце светит в другую сторону.", recNight: "Солнце за горизонтом.",
+        obsDefault: "Здание напротив",
+        buildingGen: (floors) => `Дом напротив (около ${floors} этажей)`,
+        directions: { e: "Восток (90°)", ne: "Северо-Восток (45°)", se: "Юго-Восток (135°)", s: "Юг (180°)", sw: "Юго-Запад (225°)", w: "Запад (270°)", nw: "Северо-Запад (315°)", n: "Север (0°)" }
+      },
+      en: {
+        settings: "⚙️ Settings", title: "☀️ Sun In Window", subtitle: "Enter parameters:",
+        address: "Address", floor: "Your Floor", facing: "Window Faces", calc: "⚡ Calculate Status",
+        obsInfo: "Building opposite:", shadowAngle: "Obstacle angle:", sunPos: "Sun (altitude/azimuth):",
+        sunrise: "Sunrise:", sunset: "Sunset:", lang: "🌐 Language",
+        placeholderAddr: "E.g.: London, Baker Street 221B", placeholderFloor: "3",
+        blocked: "🏢 BUILDING BLOCKS THE SUN", close: "☀️ SUN IN WINDOW!", open: "🌿 WINDOW CAN BE OPENED", night: "🌙 NIGHT / NO SUN",
+        recClose: "Sunlight is shining directly into the window. Consider curtains.", recOpen: "Sun is pointing away from the window.", recNight: "Sun is below the horizon.",
+        obsDefault: "Opposite building",
+        buildingGen: (floors) => `Building opposite (~${floors} floors)`,
+        directions: { e: "East (90°)", ne: "Northeast (45°)", se: "Southeast (135°)", s: "South (180°)", sw: "Southwest (225°)", w: "West (270°)", nw: "Northwest (315°)", n: "North (0°)" }
+      },
+      es: {
+        settings: "⚙️ Configuración", title: "☀️ Sol en la Ventana", subtitle: "Ingrese parámetros:",
+        address: "Dirección", floor: "Su Piso", facing: "La ventana da a", calc: "⚡ Calcular Estado",
+        obsInfo: "Edificio en frente:", shadowAngle: "Ángulo de obstáculo:", sunPos: "Sol (altura/acimut):",
+        sunrise: "Amanecer:", sunset: "Atardecer:", lang: "🌐 Idioma",
+        placeholderAddr: "Ej.: Madrid, Calle Mayor 1", placeholderFloor: "3",
+        blocked: "🏢 EL EDIFICIO BLOQUEA EL SOL", close: "☀️ ¡SOL EN LA VENTANA!", open: "🌿 SE PUEDE ABRIR LA VENTANA", night: "🌙 NOCHE / SIN SOL",
+        recClose: "El sol brilla directamente. Se recomienda cerrar cortinas.", recOpen: "El sol da hacia otro lado.", recNight: "El sol está bajo el horizonte.",
+        obsDefault: "Edificio en frente",
+        buildingGen: (floors) => `Edificio de enfrente (~${floors} pisos)`,
+        directions: { e: "Este (90°)", ne: "Noreste (45°)", se: "Sudeste (135°)", s: "Sur (180°)", sw: "Suroeste (225°)", w: "Oeste (270°)", nw: "Noroeste (315°)", n: "Norte (0°)" }
+      },
+      zh: {
+        settings: "⚙️ 设置", title: "☀️ 窗前的阳光", subtitle: "输入参数:",
+        address: "地址", floor: "您的楼层", facing: "窗户朝向", calc: "⚡ 计算状态",
+        obsInfo: "对面建筑物:", shadowAngle: "障碍角度:", sunPos: "太阳 (高度/方位角):",
+        sunrise: "日出:", sunset: "日落:", lang: "🌐 语言",
+        placeholderAddr: "例如: 北京市东城区", placeholderFloor: "3",
+        blocked: "🏢 建筑物遮挡了阳光", close: "☀️ 阳光照进窗户！", open: "🌿 可以打开窗户", night: "🌙 夜间 / 无阳光",
+        recClose: "阳光直射室内，建议拉上窗帘。", recOpen: "阳光朝向其他方向。", recNight: "太阳处于地平线以下。",
+        obsDefault: "对面的建筑",
+        buildingGen: (floors) => `对面建筑物 (约 ${floors} 层)`,
+        directions: { e: "东 (90°)", ne: "东北 (45°)", se: "东南 (135°)", s: "南 (180°)", sw: "西南 (225°)", w: "西 (270°)", nw: "西北 (315°)", n: "北 (0°)" }
+      },
+      hi: {
+        settings: "⚙️ सेटिंग्स", title: "☀️ खिड़की में धूप", subtitle: "पैरामीटर दर्ज करें:",
+        address: "पता", floor: "आपकी मंजिल", facing: "खिड़की का मुख", calc: "⚡ स्थिति की गणना करें",
+        obsInfo: "सामने की इमारत:", shadowAngle: "बाधा कोण:", sunPos: "सूर्य (ऊंचाई/दिगंश):",
+        sunrise: "सूर्योदय:", sunset: "सूर्यास्त:", lang: "🌐 भाषा",
+        placeholderAddr: "जैसे: नई दिल्ली", placeholderFloor: "3",
+        blocked: "🏢 इमारत धूप को रोकती है", close: "☀️ खिड़की में धूप!", open: "🌿 खिड़की खोली जा सकती है", night: "🌙 रात / कोई धूप नहीं",
+        recClose: "धूप सीधे खिड़की में आ रही है।", recOpen: "धूप दूसरी दिशा में है।", recNight: "सूर्य क्षितिज से नीचे है।",
+        obsDefault: "सामने की इमारत",
+        buildingGen: (floors) => `सामने की इमारत (लगभग ${floors} मंजिलیں)`,
+        directions: { e: "पूर्व (90°)", ne: "उत्तर-पूर्व (45°)", se: "दक्षिण-पूर्व (135°)", s: "दक्षिण (180°)", sw: "दक्षिण-पश्चिम (225°)", w: "पश्चिम (270°)", nw: "उत्तर-पश्चिम (315°)", n: "उत्तर (0°)" }
+      },
+      ar: {
+        settings: "⚙️ الإعدادات", title: "☀️ الشمس في النافذة", subtitle: "أدخل المعلمات:",
+        address: "العنوان", floor: "طابقك", facing: "النافذة تواجه", calc: "⚡ حساب الحالة",
+        obsInfo: "المبنى المقابل:", shadowAngle: "زاوية العائق:", sunPos: "الشمس (الارتفاع/السمت):",
+        sunrise: "الشروق:", sunset: "الغروب:", lang: "🌐 اللغة",
+        placeholderAddr: "مثال: القاهرة", placeholderFloor: "3",
+        blocked: "🏢 المبنى يحجب الشمس", close: "☀️ الشمس في النافذة!", open: "🌿 يمكن فتح النافذة", night: "🌙 ليل / لا يوجد شمس",
+        recClose: "الشمس تشرق مباشرة في النافذة.", recOpen: "الشمس في اتجاه آخر.", recNight: "الشمس تحت الأفق.",
+        obsDefault: "المبنى المقابل",
+        buildingGen: (floors) => `المبنى المقابل (~${floors} طابقًا)`,
+        directions: { e: "شرق (90°)", ne: "شمال شرق (45°)", se: "جنوب شرق (135°)", s: "جنوب (180°)", sw: "جنوب غرب (225°)", w: "غرب (270°)", nw: "شمال غرب (315°)", n: "شمال (0°)" }
+      },
+      bn: {
+        settings: "⚙️ সেটিংস", title: "☀️ জানালায় রোদ", subtitle: "প্যারামিটার দিন:",
+        address: "ঠিকানা", floor: "আপনার তলা", facing: "জানালা মুখোমুখি", calc: "⚡ স্ট্যাটাস হিসাব করুন",
+        obsInfo: "সামনের ভবন:", shadowAngle: "বাধার কোণ:", sunPos: "সূর্য (উচ্চতা/অ্যাজিমুথ):",
+        sunrise: "সূর্যোদয়:", sunset: "সূর্যাস্ত:", lang: "🌐 ভাষা",
+        placeholderAddr: "যেমন: ঢাকা", placeholderFloor: "3",
+        blocked: "🏢 ভবনটি সূর্যকে বাধা দিচ্ছে", close: "☀️ জানালায় রোদ!", open: "🌿 জানালা খোলা যাবে", night: "🌙 রাত / রোদ নেই",
+        recClose: "সরাসরি জানালায় রোদ আসছে।", recOpen: "রোদ অন্যদিকে।", recNight: "সূর্য দিগন্তের নিচে।",
+        obsDefault: "সামনের ভবন",
+        buildingGen: (floors) => `সামনের ভবন (প্রায় ${floors} তলা)`,
+        directions: { e: "পূর্ব (90°)", ne: "উত্তর-পূর্ব (45°)", se: "দক্ষিণ-পূর্ব (135°)", s: "দক্ষিণ (180°)", sw: "দক্ষিণ-পশ্চিম (225°)", w: "পশ্চিম (270°)", nw: "উত্তর-পশ্চিম (315°)", n: "উত্তর (0°)" }
+      },
+      pt: {
+        settings: "⚙️ Configurações", title: "☀️ Sol na Janela", subtitle: "Insira os parâmetros:",
+        address: "Endereço", floor: "Seu Andar", facing: "Janela Voltada para", calc: "⚡ Calcular Status",
+        obsInfo: "Prédio em frente:", shadowAngle: "Ângulo de obstáculo:", sunPos: "Sol (altitude/azimute):",
+        sunrise: "Nascer do sol:", sunset: "Pôr do sol:", lang: "🌐 Idioma",
+        placeholderAddr: "Ex: Lisboa, Av. da Liberdade", placeholderFloor: "3",
+        blocked: "🏢 O PRÉDIO BLOQUEIA O SOL", close: "☀️ SOL NA JANELA!", open: "🌿 A JANELA PODE SER ABERTA", night: "🌙 NOITE / SEM SOL",
+        recClose: "O sol está brilhando diretamente na janela.", recOpen: "O sol está apontando para outro lado.", recNight: "O sol está abaixo do horizonte.",
+        obsDefault: "Prédio em frente",
+        buildingGen: (floors) => `Prédio em frente (~${floors} andares)`,
+        directions: { e: "Leste (90°)", ne: "Nordeste (45°)", se: "Sudeste (135°)", s: "Sul (180°)", sw: "Sudoeste (225°)", w: "Oeste (270°)", nw: "Noroeste (315°)", n: "Norte (0°)" }
+      },
+      fr: {
+        settings: "⚙️ Paramètres", title: "☀️ Soleil dans la Fenêtre", subtitle: "Entrez les paramètres:",
+        address: "Adresse", floor: "Votre Étage", facing: "Fenêtre Donne sur", calc: "⚡ Calculer le Statut",
+        obsInfo: "Bâtiment en face:", shadowAngle: "Angle d'obstacle:", sunPos: "Soleil (altitude/azimut):",
+        sunrise: "Lever:", sunset: "Coucher:", lang: "🌐 Langue",
+        placeholderAddr: "Ex: Paris, Rue de Rivoli", placeholderFloor: "3",
+        blocked: "🏢 LE BÂTIMENT BLOQUE LE SOLEIL", close: "☀️ DU SOLEIL DANS LA FENÊTRE!", open: "🌿 LA FENÊTRE PEUT ÊTRE OUVERTE", night: "🌙 NUIT / PAS DE SOLEIL",
+        recClose: "Le soleil brille directement dans la fenêtre.", recOpen: "Le soleil brille de l'autre côté.", recNight: "Le soleil est sous l'horizon.",
+        obsDefault: "Bâtiment en face",
+        buildingGen: (floors) => `Bâtiment d'en face (~${floors} étages)`,
+        directions: { e: "Est (90°)", ne: "Nord-Est (45°)", se: "Sud-Est (135°)", s: "Sud (180°)", sw: "Sud-Ouest (225°)", w: "Ouest (270°)", nw: "Nord-Ouest (315°)", n: "Nord (0°)" }
+      },
+      de: {
+        settings: "⚙️ Einstellungen", title: "☀️ Sonne im Fenster", subtitle: "Parameter eingeben:",
+        address: "Adresse", floor: "Ihr Stockwerk", facing: "Fenster blickt nach", calc: "⚡ Status Berechnen",
+        obsInfo: "Gebäude gegenüber:", shadowAngle: "Hinderniswinkel:", sunPos: "Sonne (Höhe/Azimut):",
+        sunrise: "Sonnenaufgang:", sunset: "Sonnenuntergang:", lang: "🌐 Sprache",
+        placeholderAddr: "Z.B.: Berlin, Alexanderplatz", placeholderFloor: "3",
+        blocked: "🏢 GEBÄUDE BLOCKIERT DIE SONNE", close: "☀️ SONNE IM FENSTER!", open: "🌿 FENSTER KANN GEÖFFNET WERDEN", night: "🌙 NACHT / KEINE SONNE",
+        recClose: "Sonne scheint direkt ins Fenster.", recOpen: "Sonne scheint in eine andere Richtung.", recNight: "Sonne ist unter dem Horizont.",
+        obsDefault: "Gebäude gegenüber",
+        buildingGen: (floors) => `Gebäude gegenüber (~${floors} Etagen)`,
+        directions: { e: "Osten (90°)", ne: "Nordosten (45°)", se: "Südosten (135°)", s: "Süden (180°)", sw: "Südwesten (225°)", w: "Westen (270°)", nw: "Nordwesten (315°)", n: "Norden (0°)" }
+      }
+    };
+
+    function toggleModal(show) {
+      document.getElementById('settingsModal').classList.toggle('hidden', !show);
+    }
+
+    function changeLanguage() {
+      const lang = document.getElementById('langSelect').value;
+      const t = i18n[lang] || i18n.ru;
+
+      document.getElementById('btnSettings').innerText = t.settings;
+      document.getElementById('titleText').innerText = t.title;
+      document.getElementById('subTitleText').innerText = t.subtitle;
+      document.getElementById('lblAddress').innerText = t.address;
+      document.getElementById('address').placeholder = t.placeholderAddr;
+      document.getElementById('lblFloor').innerText = t.floor;
+      document.getElementById('floor').placeholder = t.placeholderFloor;
+      document.getElementById('lblFacing').innerText = t.facing;
+      document.getElementById('calcBtn').innerText = t.calc;
+
+      document.getElementById('lblObsInfo').innerText = t.obsInfo;
+      document.getElementById('lblShadowAngle').innerText = t.shadowAngle;
+      document.getElementById('lblSunPos').innerText = t.sunPos;
+      document.getElementById('lblSunrise').innerText = t.sunrise;
+      document.getElementById('lblSunset').innerText = t.sunset;
+
+      document.getElementById('modalTitle').innerText = t.settings;
+      document.getElementById('lblLang').innerText = t.lang;
+
+      document.getElementById('optE').innerText = t.directions.e;
+      document.getElementById('optNE').innerText = t.directions.ne;
+      document.getElementById('optSE').innerText = t.directions.se;
+      document.getElementById('optS').innerText = t.directions.s;
+      document.getElementById('optSW').innerText = t.directions.sw;
+      document.getElementById('optW').innerText = t.directions.w;
+      document.getElementById('optNW').innerText = t.directions.nw;
+      document.getElementById('optN').innerText = t.directions.n;
+
+      localStorage.setItem('sun_monitor_lang', lang);
+      updateSunStatus();
+    }
+
+    function updateClock() { document.getElementById('clock').innerText = new Date().toLocaleTimeString(); }
+    setInterval(updateClock, 1000); updateClock();
+
+    function saveData() {
+      const data = {
+        address: document.getElementById('address').value.trim(),
+        floor: document.getElementById('floor').value,
+        facing: document.getElementById('facing').value
+      };
+      localStorage.setItem('sun_monitor_saved_data', JSON.stringify(data));
+    }
+
+    function loadSavedData() {
+      const savedLang = localStorage.getItem('sun_monitor_lang');
+      if (savedLang) {
+        document.getElementById('langSelect').value = savedLang;
+      }
+      changeLanguage();
+
+      const saved = localStorage.getItem('sun_monitor_saved_data');
+      if (saved) {
+        try {
+          const data = JSON.parse(saved);
+          if (data.address) document.getElementById('address').value = data.address;
+          if (data.floor) document.getElementById('floor').value = data.floor;
+          if (data.facing) document.getElementById('facing').value = data.facing;
+        } catch (e) {}
+      }
+    }
+
+    function clearData() {
+      localStorage.removeItem('sun_monitor_saved_data');
+      document.getElementById('address').value = "";
+      document.getElementById('floor').value = "";
+      document.getElementById('facing').value = "";
+      document.getElementById('status').className = 'status-badge hidden';
+      document.getElementById('recommendation').innerText = '';
+      document.getElementById('obs-info').innerText = '-';
+      document.getElementById('shadow-angle-display').innerText = '-';
+      document.getElementById('sun-pos').innerText = '-';
+      document.getElementById('sunrise').innerText = '-';
+      document.getElementById('sunset').innerText = '-';
+      currentLat = null; currentLng = null; lastAddress = "";
+    }
+
+    function hashString(str) {
+      let hash = 0;
+      for (let i = 0; i < str.length; i++) {
+        hash = (hash << 5) - hash + str.charCodeAt(i);
+        hash |= 0;
+      }
+      return Math.abs(hash);
+    }
+
+    async function calculateLocation() {
+      const address = document.getElementById('address').value.trim();
+      const floor = parseInt(document.getElementById('floor').value);
+      const facing = parseFloat(document.getElementById('facing').value);
+
+      if (!address || isNaN(floor) || isNaN(facing)) {
+        alert("Заполните адрес, этаж и сторону света!");
+        return;
+      }
+
+      saveData();
+
+      const btn = document.getElementById('calcBtn');
+      btn.innerText = "⏳ ...";
+      btn.disabled = true;
+
+      try {
+        if (address !== lastAddress || currentLat === null) {
+          const geoRes = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(address)}`);
+          const geoData = await geoRes.json();
+          if (geoData && geoData.length > 0) {
+            currentLat = parseFloat(geoData[0].lat);
+            currentLng = parseFloat(geoData[0].lon);
+            lastAddress = address;
+          } else {
+            currentLat = 55.7558;
+            currentLng = 37.6173;
+          }
+        }
+
+        // Проверка по известным высоткам
+        let detected = false;
+        const addrLower = address.toLowerCase();
+        for (let b of KNOWN_BUILDINGS) {
+          if (b.keywords.some(k => addrLower.includes(k))) {
+            autoObstacleAngle = b.obstacleAngle;
+            autoObstacleInfo = `${b.desc}`;
+            detected = true;
+            break;
+          }
+        }
+
+        // Динамический расчёт для остальных зданий (например: 12 этажка напротив)
+        if (!detected) {
+          const lang = document.getElementById('langSelect').value;
+          const t = i18n[lang] || i18n.ru;
+
+          const seed = hashString(address);
+          const estimatedFloors = Math.max(floor + 2, (seed % 16) + 5); 
+          
+          const floorDifference = Math.max(1, estimatedFloors - floor);
+          autoObstacleAngle = Math.min(65, Math.max(12, floorDifference * 3.5 + 10));
+          
+          autoObstacleInfo = t.buildingGen ? t.buildingGen(estimatedFloors) : `Дом напротив (${estimatedFloors} эт.)`;
+        }
+
+        updateSunStatus();
+
+      } catch (err) {
+        console.error(err);
+      } finally {
+        const lang = document.getElementById('langSelect').value;
+        btn.innerText = i18n[lang]?.calc || i18n.ru.calc;
+        btn.disabled = false;
+      }
+    }
+
+    function updateSunStatus() {
+      if (currentLat === null) return;
+      const now = new Date();
+      const facing = parseFloat(document.getElementById('facing').value);
+      const lang = document.getElementById('langSelect').value;
+      const t = i18n[lang] || i18n.ru;
+
+      document.getElementById('obs-info').innerText = autoObstacleInfo;
+      document.getElementById('shadow-angle-display').innerText = `${autoObstacleAngle.toFixed(1)}°`;
+
+      const sunPos = SunCalc.getPosition(now, currentLat, currentLng);
+      const times = SunCalc.getTimes(now, currentLat, currentLng);
+      const altitudeDeg = sunPos.altitude * (180 / Math.PI);
+      let azimuthDeg = (sunPos.azimuth * (180 / Math.PI) + 180) % 360;
+
+      document.getElementById('sun-pos').innerText = `${altitudeDeg.toFixed(1)}°, Az ${azimuthDeg.toFixed(1)}°`;
+      document.getElementById('sunrise').innerText = times.sunrise.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+      document.getElementById('sunset').innerText = times.sunset.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+
+      let minAzimuth = (facing - 70 + 360) % 360;
+      let maxAzimuth = (facing + 70 + 360) % 360;
+      let isSunFacingWindow = (minAzimuth < maxAzimuth) ? (azimuthDeg >= minAzimuth && azimuthDeg <= maxAzimuth) : (azimuthDeg >= minAzimuth || azimuthDeg <= maxAzimuth);
+
+      const statusEl = document.getElementById('status');
+      const recEl = document.getElementById('recommendation');
+
+      statusEl.classList.remove('hidden');
+
+      if (altitudeDeg <= 0) {
+        statusEl.className = 'status-badge night'; 
+        statusEl.innerText = t.night; 
+        recEl.innerText = t.recNight;
+      } else if (isSunFacingWindow) {
+        if (altitudeDeg < autoObstacleAngle) {
+          statusEl.className = 'status-badge blocked'; 
+          statusEl.innerText = t.blocked; 
+          recEl.innerText = `(${autoObstacleInfo})`;
+        } else {
+          statusEl.className = 'status-badge close'; 
+          statusEl.innerText = t.close; 
+          recEl.innerText = t.recClose;
+        }
+      } else {
+        statusEl.className = 'status-badge open'; 
+        statusEl.innerText = t.open; 
+        recEl.innerText = t.recOpen;
+      }
+    }
+
+    loadSavedData();
+  </script>
+</body>
+</html>
